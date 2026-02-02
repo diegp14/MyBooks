@@ -5,57 +5,68 @@
 //  Created by Diego Guzman on 02/01/26.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
 
-struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
-
-    var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
-        }
+enum SortOrder: String, CaseIterable, Identifiable {
+    case title
+    case author
+    case status
+    
+    var id: Self {
+        self
     }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
+    var description: String {
+        switch self {
+        case .title: return "Título"
+        case .author: return "Autor"
+        case .status: return "Estado"
         }
     }
 }
 
+struct ContentView: View {
+
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Book.status) private var books: [Book]
+    @State private var shoAddBook: Bool = false
+    @State private var sortOrder = SortOrder.status
+    @State private var filterText: String = ""
+    
+
+    var body: some View {
+        NavigationStack {
+            Picker("", selection: $sortOrder) {
+                ForEach(SortOrder.allCases) { sortOrder in
+                    Text("Ordenar por \(sortOrder.description)").tag(sortOrder)
+                }
+            }
+            .buttonStyle(.bordered)
+            BookListView(sortOrder: sortOrder, filter: filterText)
+                .searchable(text: $filterText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Buscar")
+            .navigationTitle("Mis libros")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        shoAddBook = true
+                    } label: {
+                        Label("Agregar libro", systemImage: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $shoAddBook) {
+                NewBookView()
+                    .presentationDetents([.medium])
+            }
+        }
+    }
+  
+}
+
 #Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+    let preview = PreviewContainer(Book.self)
+    preview.addExamples(Book.sampleBooks)
+    return ContentView()
+        .modelContainer(preview.container)
+
 }
